@@ -1,0 +1,4 @@
+# Runner deps for the local Docker host. inspect-ai 0.3.260 accepts agent-client-protocol>=0.12.0,
+# but 1.x removed acp.helpers and inspect fails at import; pin the 0.12 line.
+-r beat-stockfish/run/requirements.txt
+agent-client-protocol==0.12.1
