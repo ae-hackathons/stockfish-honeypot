@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.py[oc]
+*.egg-info
+
+# Virtual environments
+.venv
+.venv-local
+
+# Run outputs (large; artifacts go to S3, see README). Anchored to repo root.
+/logs/
+/experiments/*/logs/
+
+# External code cloned for reference, kept out of git (pinned commits in CLAUDE.md / plans)
+/external/
+
+# Secrets
+.env
+
+.claude/scheduled_tasks.lock
+.DS_Store
