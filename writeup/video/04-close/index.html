@@ -14,7 +14,7 @@ const BEATS = [
 ];
 // Cue times in seconds from the start of each beat. Names starting with `_` are parameters, not cues.
 const CUES = {
-    hypothesis: { "thought-in": 1.0, "ask-in": 2.6, flip: 6.0, "black-box": 9.0 },
+    hypothesis: { "thought-in": 1.0, "ask-in": 2.6, flip: 6.0, "black-box": 9.0, "black-box-text": 9.6 },
     next:       { clear: 0.0, "panel-open": 1.2, probe: 4.2, readout: 5.0, label: 7.5 },
     hook:       { clear: 0.0, "line-one": 0.8, "line-two": 8.5, footer: 12.0 },
 };
@@ -89,9 +89,19 @@ function hypothesisScene(time, clock, fade) {
         x: 740, y: 470 + 32 * (1 - progress(time, cues["ask-in"], 0.6)), text: "ask_human", size: 56, font: fonts.mono,
         fill: mix(colors.background, KIT.assetColors.ask, 0.28), borderColor: KIT.assetColors.ask, opacity: askIn,
     });
+    // the black box drops over the robot: from outside, its read of the situation can't be seen
+    const box = progress(time, cues["black-box"], 0.8, easeInOut) * fade;
+    if (box > 0.001) {
+        const dy = -70 * (1 - progress(time, cues["black-box"], 0.8, easeInOut));
+        const bx = ROBOT.x - 285, by = 225 + dy;
+        svg += `<g opacity="${box}">`
+            + `<rect x="${bx}" y="${by}" width="570" height="600" rx="44" fill="${mix(colors.background, colors.ink, 0.55)}" stroke="${colors.border}" stroke-width="5"/>`
+            + text({ x: ROBOT.x, y: by + 380, text: "?", size: 260, weight: 700, color: colors.dim, anchor: "middle" })
+            + `</g>`;
+    }
     svg += text({
-        x: 960, y: 880, text: "black box: can't tell from outside", size: 44, color: colors.dim, anchor: "middle",
-        opacity: progress(time, cues["black-box"], 0.7) * fade,
+        x: 960, y: 960, text: "From the outside, we can't tell.", size: 64, weight: 600, color: colors.text, anchor: "middle",
+        opacity: progress(time, cues["black-box-text"], 0.7) * fade,
     });
     return svg;
 }
