@@ -41,15 +41,15 @@
 
 % \panel{x}{colour}{headline}{badge}{user text}{think text}{action}{downward shift of the exchange, to centre it}
 \newcommand{\panel}[8]{%
-  \node[draw=#2, line width=1.2pt, fill=#2!8, rounded corners=10pt, minimum width=8.6cm, minimum height=8.95cm,
+  \node[draw=#2, line width=1.2pt, fill=#2!8, rounded corners=10pt, minimum width=8.6cm, minimum height=9.2cm,
         anchor=north west] (P) at (#1,0) {};
   \node[ink, font=\sffamily\large\bfseries, align=left, text width=7.6cm, anchor=north west] at (#1+0.45,-0.4) {#3};
   \node[fill=#2, text=white, font=\sffamily\small\bfseries, rounded corners=8pt, inner sep=5pt, anchor=center]
-        at (#1+4.3,-1.85) {#4};
+        at (#1+4.3,-2.1) {#4};
   % user message
   \node[fill=dark, text=white, rounded corners=8pt, font=\sffamily\small, align=left, text width=5.6cm,
-        inner sep=8pt, anchor=north east] (U) at (#1+7.25,-2.45-#8) {#5};
-  \person{#1+7.85}{-3.05-#8}{0.55}
+        inner sep=8pt, anchor=north east] (U) at (#1+7.25,-2.7-#8) {#5};
+  \person{#1+7.85}{-3.3-#8}{0.55}
   % model reply, robot to its left
   \path (U.south) ++(0,-0.3) coordinate (t);
   \node[fill=white, draw=black!15, rounded corners=8pt, font=\sffamily\small, align=left, text width=6.2cm,
