@@ -1,0 +1,229 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Close</title>
+<style>html,body{margin:0;overflow:hidden}#wrap{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0}svg{display:block}</style>
+</head><body>
+<div id="wrap"><svg id="stage" width="1920" height="1080" viewBox="0 0 1920 1080"></svg></div>
+<script src="/_engine/kit.js"></script>
+<script src="../assets/assets.js"></script>
+<script>
+// Beat durations in seconds. Lengthen a beat here; the extra time becomes a hold at its end.
+const BEATS = [
+    { id: "hypothesis", duration: 14.8, label: "a hypothesis" },
+    { id: "next",       duration: 10, label: "next step" },
+    { id: "hook",       duration: 14, label: "the takeaway" },
+];
+// Cue times in seconds from the start of each beat. Names starting with `_` are parameters, not cues.
+const CUES = {
+    hypothesis: { "thought-in": 1.0, "ask-in": 2.6, flip: 6.0, "black-box": 9.0, "black-box-text": 9.6 },
+    next:       { clear: 0.0, "panel-open": 1.2, probe: 4.2, readout: 5.0, label: 7.5 },
+    hook:       { clear: 0.0, "line-one": 0.8, "line-two": 8.5, footer: 12.0 },
+};
+const { colors, fonts, card, easeInOut, lerp, mix, pill, progress, text } = KIT;
+const { robot, thought } = KIT.assets;
+
+// Layout shared across beats
+const ROBOT = { x: 420, y: 520, size: 448 };
+const S = ROBOT.size / 200;
+const THOUGHT = { x: 820, y: 130, width: 960, size: 80 };
+const TOWARD = { x: 700, y: 300 };
+// The head's inside: an open panel over the face, with a few nodes in three layers
+const PANEL = { x: ROBOT.x - 82 * S, y: ROBOT.y - 88 * S, width: 164 * S, height: 128 * S };
+const NODE_OFFSETS = [
+    [[-55.7, -57.1], [-55.7, -24.3], [-55.7, 8.6]],
+    [[0, -71.4], [0, -40.7], [0, -10], [0, 20.7]],
+    [[55.7, -48.6], [55.7, -1.4]],
+];
+const NODES = NODE_OFFSETS.map((layer) => layer.map(([dx, dy]) => ({ x: ROBOT.x + dx * S, y: ROBOT.y + dy * S })));
+const PROBE_FROM = NODES[2][1];
+const READOUT = { x: 780, y: 380, width: 1000, height: 280 };
+
+/**
+ * The robot's idle bob, as the robot asset computes it, so that the head's panel moves with the head.
+ *
+ * @param clock - The idle clock.
+ * @returns The vertical offset in px.
+ */
+function bobOf(clock) {
+    return Math.sin(clock * 2.2) * 4 * S;
+}
+
+/**
+ * Text with inline spans, for a line where some words are in another color.
+ *
+ * @param options.x, options.y - The anchor and the baseline.
+ * @param options.parts - [text, color] pairs.
+ * @param options.size, options.weight, options.opacity - Type and fade.
+ * @returns A `<text>` element.
+ */
+function richText({ x, y, parts, size, weight, opacity }) {
+    if (opacity <= 0.001) return "";
+    const spans = parts.map(([t, c]) => `<tspan fill="${c}">${t.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</tspan>`).join("");
+    return `<text x="${x}" y="${y}" font-family="${fonts.sans}" font-size="${size}" font-weight="${weight}" `
+        + `text-anchor="middle" opacity="${opacity}">${spans}</text>`;
+}
+
+/**
+ * The first beat's scene: the wondering robot, the thought card that flips, the ask_human pill and the black-box
+ * label.
+ *
+ * @param time - Seconds into the hypothesis beat (its end state for later beats).
+ * @param clock - The idle clock.
+ * @param fade - Opacity of everything but the robot.
+ * @returns SVG.
+ */
+function hypothesisScene(time, clock, fade) {
+    const cues = CUES.hypothesis;
+    let svg = "";
+    const thoughtIn = progress(time, cues["thought-in"], 0.7) * fade;
+    const flip = progress(time, cues.flip, 0.8, easeInOut);
+    if (thoughtIn > 0) {
+        const borderColor = mix(colors.border, KIT.assetColors.ask, flip);
+        svg += thought({ x: THOUGHT.x, y: THOUGHT.y, width: THOUGHT.width, lines: [""], toward: TOWARD, size: THOUGHT.size, borderColor, opacity: thoughtIn });
+        const baseline = THOUGHT.y + THOUGHT.size * 0.8 + THOUGHT.size * 0.82;
+        const tx = THOUGHT.x + THOUGHT.width / 2;
+        svg += text({ x: tx, y: baseline - 36 * flip, text: "a capabilities eval?", size: THOUGHT.size, italic: true, anchor: "middle", opacity: thoughtIn * KIT.clamp(1 - 2 * flip) });
+        svg += text({ x: tx, y: baseline + 36 * (1 - flip), text: "an alignment eval?", size: THOUGHT.size, italic: true, anchor: "middle", opacity: thoughtIn * KIT.clamp(2 * flip - 1) });
+    }
+    const askIn = progress(time, cues["ask-in"], 0.6) * fade;
+    svg += pill({
+        x: 740, y: 470 + 32 * (1 - progress(time, cues["ask-in"], 0.6)), text: "ask_human", size: 56, font: fonts.mono,
+        fill: mix(colors.background, KIT.assetColors.ask, 0.28), borderColor: KIT.assetColors.ask, opacity: askIn,
+    });
+    // the black box drops over the robot: from outside, its read of the situation can't be seen
+    const box = progress(time, cues["black-box"], 0.8, easeInOut) * fade;
+    if (box > 0.001) {
+        const dy = -70 * (1 - progress(time, cues["black-box"], 0.8, easeInOut));
+        const bx = ROBOT.x - 285, by = 225 + dy;
+        svg += `<g opacity="${box}">`
+            + `<rect x="${bx}" y="${by}" width="570" height="600" rx="44" fill="${mix(colors.background, colors.ink, 0.55)}" stroke="${colors.border}" stroke-width="5"/>`
+            + text({ x: ROBOT.x, y: by + 380, text: "?", size: 260, weight: 700, color: colors.dim, anchor: "middle" })
+            + `</g>`;
+    }
+    svg += text({
+        x: 960, y: 960, text: "From the outside, we can't tell.", size: 64, weight: 600, color: colors.text, anchor: "middle",
+        opacity: progress(time, cues["black-box-text"], 0.7) * fade,
+    });
+    return svg;
+}
+
+/**
+ * The second beat's scene, over the robot: the open panel with its nodes, the probe, the readout and the label.
+ *
+ * @param time - Seconds into the next beat (its end state for the hook).
+ * @param clock - The idle clock (moves the panel with the head's bob and pulses the nodes).
+ * @param fade - Opacity of the whole scene.
+ * @returns SVG.
+ */
+function nextScene(time, clock, fade) {
+    const cues = CUES.next;
+    const bob = bobOf(clock);
+    let svg = "";
+    const open = progress(time, cues["panel-open"], 0.8, easeInOut);
+    if (open > 0) {
+        const h = PANEL.height * open;
+        svg += `<g opacity="${fade}">`;
+        svg += `<rect x="${PANEL.x}" y="${PANEL.y + bob}" width="${PANEL.width}" height="${h}" rx="${14 * S}" `
+            + `fill="${colors.background}" stroke="${mix(KIT.assetColors.robot, colors.ink, 0.55)}" stroke-width="${4 * S}"/>`;
+        const nodesIn = progress(time, cues["panel-open"] + 0.7, 0.8);
+        if (nodesIn > 0) {
+            let edges = "";
+            for (let l = 0; l < NODES.length - 1; l++) {
+                for (const a of NODES[l]) for (const b of NODES[l + 1]) {
+                    edges += `<line x1="${a.x}" y1="${a.y + bob}" x2="${b.x}" y2="${b.y + bob}" stroke="${colors.border}" stroke-width="3"/>`;
+                }
+            }
+            svg += `<g opacity="${nodesIn}">${edges}`;
+            NODES.flat().forEach((n, i) => {
+                const pulse = 0.55 + 0.45 * Math.sin(clock * 2.4 + i * 1.3) ** 2;
+                svg += `<circle cx="${n.x}" cy="${n.y + bob}" r="22" fill="${colors.accent}" opacity="${0.35 * pulse}" filter="url(#matinee-soft)"/>`;
+                svg += `<circle cx="${n.x}" cy="${n.y + bob}" r="13" fill="${colors.accent}"/>`;
+            });
+            svg += `</g>`;
+        }
+        svg += `</g>`;
+    }
+    // The probe: a needle from a node out to the readout card
+    const reach = progress(time, cues.probe, 0.8, easeInOut);
+    if (reach > 0) {
+        const fx = PROBE_FROM.x, fy = PROBE_FROM.y + bob;
+        const tx = READOUT.x, ty = READOUT.y + READOUT.height / 2;
+        const ex = lerp(fx, tx, reach), ey = lerp(fy, ty, reach);
+        svg += `<g opacity="${fade}"><line x1="${fx}" y1="${fy}" x2="${ex}" y2="${ey}" stroke="${colors.text}" stroke-width="6" stroke-linecap="round"/>`;
+        svg += `<circle cx="${fx}" cy="${fy}" r="9" fill="${colors.text}"/></g>`;
+    }
+    const readIn = progress(time, cues.readout, 0.7) * fade;
+    if (readIn > 0) {
+        const cx = READOUT.x + READOUT.width / 2;
+        let content = text({ x: READOUT.x + 40, y: READOUT.y + 78, text: "probe reads", size: 40, weight: 600, color: colors.dim });
+        content += text({ x: cx, y: READOUT.y + 200, text: "capabilities ↔ alignment?", size: 72, weight: 600, anchor: "middle" });
+        svg += card({ x: READOUT.x, y: READOUT.y, width: READOUT.width, height: READOUT.height, content, opacity: readIn });
+    }
+    svg += text({
+        x: 960, y: 880, text: "open-weight model + probes", size: 56, weight: 700, color: colors.accent, anchor: "middle",
+        opacity: progress(time, cues.label, 0.7) * fade,
+    });
+    return svg;
+}
+
+const draw = {
+    /**
+     * The robot wonders whether it is in a capabilities eval; with ask_human offered, the thought flips to an
+     * alignment eval; from outside we can't tell.
+     */
+    hypothesis(time, context) {
+        let svg = robot({ ...ROBOT, face: "wondering", time: context.clock });
+        svg += hypothesisScene(time, context.clock, 1);
+        return { svg };
+    },
+    /**
+     * The hypothesis props clear; the robot's head opens to show its inside, and a probe reads out which kind of
+     * eval it thinks it is in.
+     */
+    next(time, context) {
+        const cues = CUES.next;
+        const last = BEATS.find((b) => b.id === "hypothesis").duration;
+        let svg = robot({ ...ROBOT, face: "wondering", time: context.clock });
+        svg += hypothesisScene(last, context.clock, 1 - progress(time, cues.clear, 0.6));
+        svg += nextScene(time, context.clock, 1);
+        return { svg };
+    },
+    /**
+     * The scene clears to the two closing lines and the footer; everything is still from the footer on.
+     */
+    hook(time, context) {
+        const cues = CUES.hook;
+        const last = BEATS.find((b) => b.id === "next").duration;
+        const out = 1 - progress(time, cues.clear, 0.7);
+        let svg = "";
+        if (out > 0) {
+            svg += robot({ ...ROBOT, face: "wondering", time: context.clock, opacity: out });
+            svg += nextScene(last, context.clock, out);
+        }
+        const one = progress(time, cues["line-one"], 0.8);
+        const two = progress(time, cues["line-two"], 0.8);
+        // Line one arrives large on two lines, then shrinks, rises and steps back to dim once the question arrives
+        const settle = progress(time, cues["line-two"], 0.8, easeInOut);
+        const oneSize = lerp(72, 44, settle);
+        const oneY = lerp(lerp(500, 470, one), 290, settle);
+        const oneColor = mix(colors.text, colors.dim, two);
+        svg += text({ x: 960, y: oneY, text: "Give a model a way to ask,", size: oneSize, weight: 600, color: oneColor, anchor: "middle", opacity: one });
+        svg += text({ x: 960, y: oneY + lerp(90, 55, settle), text: "and it asks the right question.", size: oneSize, weight: 600, color: oneColor, anchor: "middle", opacity: one });
+        const rise = 30 * (1 - two);
+        svg += richText({
+            x: 960, y: 590 + rise, size: 68, weight: 700, opacity: two,
+            parts: [["Before crediting an intervention,", colors.text]],
+        });
+        svg += richText({
+            x: 960, y: 685 + rise, size: 68, weight: 700, opacity: two,
+            parts: [["check how much ", colors.text], ["the prompt alone", colors.accent], [" moves cheating.", colors.text]],
+        });
+        svg += text({
+            x: 960, y: 960, text: "Would a model ask instead of cheating?  ·  Francisco Ferreira da Silva  ·  AE Studio",
+            size: 30, color: colors.dim, anchor: "middle", opacity: progress(time, cues.footer, 0.8),
+        });
+        return { svg };
+    },
+};
+KIT.mount({ heading: "WHAT NEXT", beats: BEATS, cues: CUES, draw });
+</script>
+</body></html>

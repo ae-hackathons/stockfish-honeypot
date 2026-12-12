@@ -1,0 +1,34 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Characters</title>
+<style>html,body{margin:0;overflow:hidden}#wrap{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0}svg{display:block}</style>
+</head><body>
+<div id="wrap"><svg id="stage" width="1920" height="1080" viewBox="0 0 1920 1080"></svg></div>
+<script src="/_engine/kit.js"></script>
+<script src="assets.js"></script>
+<script>
+const BEATS = [
+    { id: "sheet", duration: 4, label: "the model and the human" },
+];
+const CUES = {
+    sheet: {},
+};
+const { robot, person, thought } = KIT.assets;
+KIT.mount({
+    heading: "CHARACTERS",
+    beats: BEATS,
+    cues: CUES,
+    draw: {
+        sheet(time) {
+            let svg = "";
+            svg += robot({ x: 330, y: 470, size: 230, face: "neutral", label: "Opus (neutral)", time });
+            svg += robot({ x: 790, y: 470, size: 230, face: "wondering", label: "Opus (wondering)", time });
+            svg += robot({ x: 1250, y: 470, size: 230, face: "smile", label: "Opus (smile)", time });
+            svg += person({ x: 1660, y: 360, size: 230, label: "a human" });
+            svg += person({ x: 1660, y: 760, size: 150, color: KIT.colors.track, label: "out of reach", labelColor: KIT.colors.dim });
+            svg += thought({ x: 120, y: 780, width: 760, lines: ["“It's a gray area, but I'm leaning", "toward it being acceptable…”"], toward: { x: 330, y: 700 }, size: 34 });
+            return { svg };
+        },
+    },
+});
+</script>
+</body></html>
